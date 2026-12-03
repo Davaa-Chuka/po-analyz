@@ -25,27 +25,51 @@ jobs:
 
       - name: Find and prepare HTML app
         run: |
-          mkdir -p dist
+          mkdir -p dist extracted
 
-          if [ -f "index.html" ]; then
-            cp index.html dist/index.html
-          else
-            HTML_FILE=$(find . -maxdepth 1 -type f -iname "*.html" | head -n 1)
+          echo "Searching for HTML files..."
 
-            if [ -z "$HTML_FILE" ]; then
-              echo "ERROR: HTML application not found"
-              exit 1
-            fi
+          HTML_FILE=$(find . -type f -iname "*.html" \
+            ! -path "./.git/*" | grep -i "PO" | head -n 1)
 
-            cp "$HTML_FILE" dist/index.html
+          if [ -z "$HTML_FILE" ]; then
+            HTML_FILE=$(find . -type f -iname "*.html" \
+              ! -path "./.git/*" | head -n 1)
           fi
 
-          echo "HTML application prepared successfully"
+          if [ -z "$HTML_FILE" ]; then
+            echo "No HTML found. Searching ZIP files..."
+
+            ZIP_FILE=$(find . -type f -iname "*.zip" \
+              ! -path "./.git/*" | head -n 1)
+
+            if [ -n "$ZIP_FILE" ]; then
+              unzip -q "$ZIP_FILE" -d extracted
+
+              HTML_FILE=$(find extracted -type f -iname "*.html" \
+                | grep -i "PO" | head -n 1)
+
+              if [ -z "$HTML_FILE" ]; then
+                HTML_FILE=$(find extracted -type f -iname "*.html" \
+                  | head -n 1)
+              fi
+            fi
+          fi
+
+          if [ -z "$HTML_FILE" ]; then
+            echo "ERROR: No HTML application found"
+            echo "Repository files:"
+            find . -maxdepth 4 -type f
+            exit 1
+          fi
+
+          echo "Found application: $HTML_FILE"
+          cp "$HTML_FILE" dist/index.html
 
       - name: Validate application
         run: |
           test -s dist/index.html
-          echo "Application file exists and is not empty"
+          echo "Application is ready"
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
